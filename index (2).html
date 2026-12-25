@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>PIRATTO</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:dark;--bg:#000;--s:#151817;--line:#272c29;--g:#8ef0a8;--t:#eef3ef;--m:#8d978f}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--t);font:16px/1.5 system-ui,sans-serif;padding:env(safe-area-inset-top) 20px env(safe-area-inset-bottom);max-width:480px;margin:auto}
+[hidden]{display:none!important}
+section{padding:28px 0;animation:in .2s ease}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+h1{color:var(--g);font-size:30px;letter-spacing:3px;text-shadow:0 0 16px #8ef0a855}
+p{color:var(--m)}
+input,button{font:inherit;width:100%;border-radius:12px;padding:14px;border:1px solid var(--line);background:var(--s);color:var(--t);margin-top:12px}
+input:focus,button:focus-visible{outline:2px solid var(--g)}
+button{background:var(--g);color:#04210e;font-weight:600;border:0;box-shadow:0 0 18px #8ef0a833}
+button.quiet{background:none;color:var(--g);box-shadow:none}
+button:disabled{opacity:.5}
+header{display:flex;justify-content:space-between;align-items:center}
+header button{width:auto;margin:0;padding:8px}
+li{list-style:none;background:var(--s);border-radius:12px;padding:14px;margin-top:10px}
+ul{padding:0}
+.sk{height:52px;animation:p 1s infinite alternate}
+@keyframes p{to{opacity:.4}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<section id="auth">
+  <h1>PIRATTO</h1>
+  <p>Log in or create your account.</p>
+  <input id="u" placeholder="Username" autocapitalize="none" autocomplete="username" maxlength="20">
+  <input id="pw" type="password" placeholder="Password (8 or more characters)" autocomplete="current-password">
+  <button id="login">Log in</button>
+  <button id="register" class="quiet">Create account</button>
+  <p id="msg" role="status"></p>
+</section>
+
+<section id="home" hidden>
+  <header><h1>PIRATTO</h1><button id="logout" class="quiet">Log out</button></header>
+  <p id="me"></p>
+  <input id="q" type="search" placeholder="Search username" autocapitalize="none">
+  <p id="note" role="status"></p>
+  <ul id="list"></ul>
+  <button id="more" class="quiet" hidden>Show more</button>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+if(!window.supabase){$('msg').textContent='Could not load. Check your internet and reload.'}
+const db=supabase.createClient(
+  'https://kwnqjmkumzkaifjynxnt.supabase.co',
+  'sb_publishable_prNTSQZjtDkt9H77pJ627Q_jtxJ6kC9',
+  {global:{fetch:(url,o={})=>{
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
+    return fetch(url,{...o,signal:c.signal}).finally(()=>clearTimeout(t));
+  }}});
+const PAGE=20;
+let myId=null,last='',run=0,timer;
+
+async function auth(isNew){
+  const name=$('u').value.trim().toLowerCase(),password=$('pw').value;
+  if(!/^[a-z0-9_]{3,20}$/.test(name))return $('msg').textContent='Username: 3–20 letters, numbers or _';
+  if(password.length<8)return $('msg').textContent='Password needs at least 8 characters.';
+  $('login').disabled=$('register').disabled=true;
+  $('msg').textContent='Please wait…';
+  // Internal address only. Do not enable email password reset for these accounts.
+  const cred={email:name+'@piratto.app',password};
+  try{
+    const {error}=isNew?await db.auth.signUp(cred):await db.auth.signInWithPassword(cred);
+    $('msg').textContent=error?error.message:'';
+    if(!error)$('pw').value='';
+  }catch(e){$('msg').textContent='Network problem. Try again.'}
+  $('login').disabled=$('register').disabled=false;
+}
+
+async function search(append){
+  const q=$('q').value.trim().toLowerCase().replace(/[^a-z0-9_]/g,'');
+  const id=++run;
+  $('more').hidden=true;
+  if(!append){last='';$('list').innerHTML='';$('note').textContent=''}
+  if(!q)return;
+  if(!append)$('list').innerHTML='<li class="sk"></li>'.repeat(3);
+  let query=db.from('profiles').select('username').ilike('username',q.replace(/_/g,'\\_')+'%').neq('id',myId).order('username').limit(PAGE);
+  if(last)query=query.gt('username',last);
+  const {data,error}=await query;
+  if(id!==run)return;
+  if(!append)$('list').innerHTML='';
+  if(error){$('note').textContent='Search failed. Check your internet and type again.';return}
+  for(const p of data){
+    const li=document.createElement('li');li.textContent='@'+p.username;$('list').append(li);
+    last=p.username;
+  }
+  $('note').textContent=$('list').children.length?'':'No user found.';
+  $('more').hidden=data.length<PAGE;
+}
+
+$('login').onclick=()=>auth(false);
+$('register').onclick=()=>auth(true);
+$('logout').onclick=()=>db.auth.signOut();
+$('more').onclick=()=>search(true);
+$('q').oninput=()=>{run++;clearTimeout(timer);timer=setTimeout(search,350)};
+
+db.auth.onAuthStateChange((_,session)=>{
+  const id=session?.user.id||null;
+  $('auth').hidden=!!id;$('home').hidden=!id;
+  if(id===myId)return;
+  myId=id;run++;$('q').value='';$('list').innerHTML='';$('note').textContent='';$('more').hidden=true;
+  if(id){
+    $('me').textContent='Signed in as @'+session.user.email.split('@')[0];
+    setTimeout(()=>db.from('profiles').update({last_seen:new Date().toISOString()}).eq('id',id).then(()=>{}),0);
+  }
+});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
