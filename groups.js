@@ -135,3 +135,39 @@ db.auth.onAuthStateChange((_,session)=>{
   },0);
 });
 })();
+
+/* NOTIFY */
+(()=>{
+let me=null,ch=null;
+const btn=document.createElement('button');
+btn.className='quiet';btn.textContent='🔔 Turn on notifications';
+$('home').append(btn);
+const sync=()=>btn.hidden=!('Notification' in window)||Notification.permission==='granted';
+sync();
+btn.onclick=async()=>{
+  const p=await Notification.requestPermission();
+  if(p!=='granted')btn.textContent='Notifications blocked. Allow them in site settings.';
+  sync();
+};
+async function alertNew(){
+  if(!document.hidden||!('Notification' in window)||Notification.permission!=='granted')return;
+  try{
+    if(!await navigator.serviceWorker.getRegistration())await navigator.serviceWorker.register('sw.js');
+    const reg=await navigator.serviceWorker.ready;
+    await reg.showNotification('PIRATTO',{body:'New message',tag:'piratto',renotify:true,icon:'icon-192.png',vibrate:[100,50,100]});
+  }catch(e){console.warn('Notification failed',e)}
+}
+db.auth.onAuthStateChange((_,s)=>{
+  const id=s?.user.id||null;
+  if(id===me)return;
+  me=id;
+  if(ch){db.removeChannel(ch);ch=null}
+  if(!id)return;
+  setTimeout(()=>{
+    ch=db.channel('notify-'+id)
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'recipient=eq.'+id},alertNew)
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'group_messages'},p=>{if(p.new.sender!==id)alertNew()})
+      .subscribe();
+  },0);
+});
+})();
