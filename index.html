@@ -8,8 +8,6 @@
   <link rel="manifest" href="manifest.json">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
-  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
-input,textarea{-webkit-user-select:text;user-select:text}
 <style>
 :root{color-scheme:dark;--bg:#000;--s:#151817;--line:#272c29;--g:#8ef0a8;--t:#eef3ef;--m:#8d978f}
 *{box-sizing:border-box;margin:0}
@@ -31,6 +29,8 @@ ul{padding:0}
 .sk{height:52px;animation:p 1s infinite alternate}
 @keyframes p{to{opacity:.4}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+body{-webkit-user-select:none; ...}
+input,textarea{...}
 </style>
 </head>
 <body>
