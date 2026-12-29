@@ -24,21 +24,23 @@ const chatBox=$('box'),chatBar=document.querySelector('#chat .bar');
 const gview=[...document.querySelectorAll('body>section')].find(s=>!s.id&&s.querySelector('.bar'));
 const gbox=gview.querySelector('h2').nextElementSibling,gtitle=gview.querySelector('h2');
 
-/* tabs */
-let tab='c';
+/* separate pages */
+let tab='';
 const tc=make('button',{textContent:'💬 Chats'}),tg=make('button',{textContent:'👥 Groups'});
-$('me').after(make('div',{className:'tabs'},tc,tg));
+const tabs=make('div',{className:'tabs'},tc,tg);
+const backHome=make('button',{className:'quiet',textContent:'← Back'});
+$('me').after(tabs);$('home').prepend(backHome);
 function showTab(){
-  tc.className=tab==='c'?'':'off';tg.className=tab==='g'?'':'off';
-  let side='c';
+  let side='';
   for(const e of $('home').children){
     if(e.tagName==='H2')side=e.textContent==='Groups'?'g':'c';
-    if(e.matches('header,#me,.tabs'))continue;
-    if(e.textContent.startsWith('🔔')||e.textContent.startsWith('Notifications'))continue;
-    e.style.display=e.tagName==='H2'||side!==tab?'none':'';
+    const onMain=!side||e.textContent.startsWith('🔔')||e.textContent.startsWith('Notifications');
+    const show=e===backHome?!!tab:tab?side===tab&&!e.textContent.startsWith('🔔')&&!e.textContent.startsWith('Notifications'):onMain;
+    e.style.display=show?'':'none';
   }
 }
-tc.onclick=()=>{tab='c';showTab()};tg.onclick=()=>{tab='g';showTab()};showTab();
+const go=t=>{tab=t;showTab();scrollTo(0,0)};
+tc.onclick=()=>go('c');tg.onclick=()=>go('g');backHome.onclick=()=>go('');showTab();
 
 /* time + unread */
 async function info(li){
@@ -211,5 +213,5 @@ if(window.ServiceWorkerRegistration){
   };
 }
 
-db.auth.onAuthStateChange((_,s)=>{me=s?.user.id||null;group=null;replyTo=''});
+db.auth.onAuthStateChange((_,s)=>{const id=s?.user.id||null;if(id!==me)go('');me=id;group=null;replyTo=''});
 })();
