@@ -9,11 +9,11 @@ async function subscribe(){
     const reg=await navigator.serviceWorker.ready;
     let sub=await reg.pushManager.getSubscription();
     if(!sub){
-      const {data,error}=await db.functions.invoke('push',{body:{action:'key'}});
+      const {data,error}=await db.functions.invoke('Push',{body:{action:'key'}});
       if(error)throw error;
       sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(data.key)});
     }
-    const {error}=await db.functions.invoke('push',{body:{action:'save',sub:sub.toJSON()}});
+    const {error}=await db.functions.invoke('Push',{body:{action:'save',sub:sub.toJSON()}});
     if(error)throw error;
   }catch(e){console.warn('Push setup failed',e)}
 }
@@ -32,7 +32,7 @@ window.fetch=async(url,o={})=>{
   const m=/\/rest\/v1\/(messages|group_messages)\b/.exec(String(url.url||url));
   if(m&&o.method==='POST'&&res.ok)res.clone().json().then(d=>{
     const id=(Array.isArray(d)?d[0]:d)?.id;
-    if(id)db.functions.invoke('push',{body:{action:'send',table:m[1],id}});
+    if(id)db.functions.invoke('Push',{body:{action:'send',table:m[1],id}});
   }).catch(()=>{});
   return res;
 };
