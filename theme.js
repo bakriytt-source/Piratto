@@ -57,7 +57,7 @@ button svg{vertical-align:-5px;margin-right:10px}
 const h1=$('home').querySelector('h1');
 const logo=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c8ffd6"/><stop offset="1" stop-color="#2fae5b"/></linearGradient></defs><text x="14" y="82" font-family="Georgia,serif" font-weight="bold" font-style="italic" font-size="96" fill="url(#g)">P</text><path d="M2 68C30 48 62 46 98 30C70 56 36 52 2 68Z" fill="#7dffa4" stroke="#030604" stroke-width="3"/></svg>`;
 const logoUrl='data:image/svg+xml,'+encodeURIComponent(logo);
-h1.innerHTML=`<img src="${logoUrl}" alt="P">RATTO`;
+h1.innerHTML=`<img src="${logoUrl}" alt="P"><span style="background:linear-gradient(90deg,#1f6b3a,#c8ffd6);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;margin-right:2px">I</span>RATTO`;
 document.head.append(Object.assign(document.createElement('style'),{textContent:`
 #home{position:relative;isolation:isolate}
 #home:not(.sub)::after{content:'';position:absolute;right:-12px;top:80px;width:130px;height:130px;background:url("${logoUrl}") center/contain no-repeat;opacity:.13;z-index:-1}
