@@ -55,7 +55,24 @@ button svg{vertical-align:-5px;margin-right:10px}
 
 /* first page */
 const h1=$('home').querySelector('h1');
-h1.innerHTML='<img src="icon-192.png" alt="P">RATTO';
+const logo=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c8ffd6"/><stop offset="1" stop-color="#2fae5b"/></linearGradient></defs><text x="14" y="82" font-family="Georgia,serif" font-weight="bold" font-style="italic" font-size="96" fill="url(#g)">P</text><path d="M2 68C30 48 62 46 98 30C70 56 36 52 2 68Z" fill="#7dffa4" stroke="#030604" stroke-width="3"/></svg>`;
+const logoUrl='data:image/svg+xml,'+encodeURIComponent(logo);
+h1.innerHTML=`<img src="${logoUrl}" alt="P">RATTO`;
+document.head.append(Object.assign(document.createElement('style'),{textContent:`
+#home{position:relative;isolation:isolate}
+#home:not(.sub)::after{content:'';position:absolute;right:-12px;top:80px;width:130px;height:130px;background:url("${logoUrl}") center/contain no-repeat;opacity:.13;z-index:-1}
+#home:not(.sub)::before{content:'';position:absolute;right:-20px;top:0;width:65%;height:110px;background:${wave('M0 790C200 780 300 500 400 0')} center/100% 100%;z-index:-1}
+#home header h1{font-size:40px;letter-spacing:2px;text-shadow:none}
+#home header h1 img{width:58px;height:58px;mix-blend-mode:normal;margin-right:4px}
+#home header button{display:flex;align-items:center;color:#8ef0a8;font-size:17px}
+#me{color:#dfe6e1;font-size:18px;margin-top:6px}
+.tabs{gap:20px;margin-top:22px}
+.tabs button{display:flex;align-items:center;justify-content:center;font-size:18px;padding:18px}
+.tabs button:first-child{box-shadow:0 0 22px #5dff9166}
+#home:not(.chats) :is(#q,#note,#list,#more){display:none!important}
+#home.chats :is(#q,#note,#list),#home.chats #more:not([hidden]){display:block!important}
+#home.sub :is(header,#me){display:none!important}
+`}));
 for(const b of $('home').querySelectorAll('button')){
   if(b.textContent.includes('Account'))b.innerHTML=svg(I.user)+'Account';
   else if(b.textContent.includes('Chats'))b.innerHTML=svg(I.chat)+'Chats';
@@ -70,15 +87,15 @@ for(const b of $('account').querySelectorAll('button')){
   if(t.includes('Log out')){b.className='quiet out';b.innerHTML=svg(I.out)+'Log out'}
 }
 
-/* chats page search */
+/* which page is open */
 const recent=[...$('home').querySelectorAll('h2')].find(h=>h.textContent==='Chats');
-const find=Object.assign(document.createElement('input'),{type:'search',placeholder:'🔍 Search username'});
-find.style.display='none';
-recent.after(find);
-find.oninput=()=>{
-  const v=find.value.toLowerCase();
-  for(const li of find.nextElementSibling.children)li.hidden=!li.textContent.toLowerCase().includes(v);
+const backBtn=$('home').firstElementChild;
+const page=()=>{
+  $('home').classList.toggle('sub',backBtn.style.display!=='none');
+  $('home').classList.toggle('chats',recent.nextElementSibling.style.display!=='none');
 };
+new MutationObserver(page).observe($('home'),{subtree:true,attributes:true,attributeFilter:['style']});
+page();
 
 /* chat screen */
 for(const bar of document.querySelectorAll('.bar')){
