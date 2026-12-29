@@ -60,10 +60,13 @@ async function view(list,name,i){
   let timer;
   const next=()=>{clearTimeout(timer);if(!wrap.isConnected)return;wrap.remove();view(list,name,i+1)};
   const video=f.kind==='video';
-  const media=make(video?'video':'img',{src:data.signedUrl,onclick:next});
+  const media=make(video?'video':'img',{src:data.signedUrl});
   media.style.cssText='width:100%;height:100%;object-fit:contain';
-  if(video){media.autoplay=true;media.playsInline=true;media.onended=next}
-  else media.onload=()=>timer=setTimeout(next,6000);
+  if(video){
+    media.controls=true;media.playsInline=true;media.onended=next;
+    media.onloadeddata=()=>media.play().catch(()=>{media.muted=true;media.play().catch(()=>{})});
+    media.onerror=()=>{if(wrap.isConnected)alert('Ye video is phone par nahi chal pa rahi.')};
+  }else{media.onclick=next;media.onload=()=>timer=setTimeout(next,6000)}
   const bar=make('div',{},make('b',{textContent:'@'+name}),make('button',{className:'quiet',textContent:'✕',onclick:()=>{clearTimeout(timer);wrap.remove()}}));
   bar.style.cssText='position:absolute;top:8px;left:14px;right:8px;display:flex;justify-content:space-between;align-items:center';
   bar.lastChild.style.cssText='width:auto;margin:0;font-size:22px';
@@ -110,9 +113,9 @@ file.onchange=async()=>{
   if(video&&f.size>100e6)return alert('Video bahut badi hai, chhoti chuno.');
   const label={set textContent(t){setStatus(t)}};label.textContent=video?'Compress…':'Uploading…';
   try{
-    const body=video?await squeeze(f,label):await shrink(f);
+    const body=video?await Promise.race([squeeze(f,label),new Promise(ok=>setTimeout(()=>ok(f),90000))]):await shrink(f);
     if(body.size>15e6)throw new Error('Video 15 MB se badi hai, chhoti chuno.');
-    label.textContent='Uploading…';
+    label.textContent='Upload '+(body.size/1e6).toFixed(1)+'MB';
     const path=`${me}/${Date.now()}.${video?'mp4':'webp'}`;
     const up=await db.storage.from('flicks').upload(path,body,{contentType:body.type});
     if(up.error)throw up.error;
