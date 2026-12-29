@@ -61,7 +61,11 @@ h1.innerHTML=`<img src="${logoUrl}" alt="P"><span style="background:linear-gradi
 document.head.append(Object.assign(document.createElement('style'),{textContent:`
 #home{position:relative;isolation:isolate}
 #home:not(.sub)::after{content:'';position:absolute;right:-12px;top:80px;width:130px;height:130px;background:url("${logoUrl}") center/contain no-repeat;opacity:.13;z-index:-1}
-#home:not(.sub)::before{content:'';position:absolute;right:-20px;top:0;width:65%;height:110px;background:${wave('M0 790C200 780 300 500 400 0')} center/100% 100%;z-index:-1}
+#home:not(.sub)::before{content:'';position:absolute;right:-20px;top:0;width:62%;height:130px;z-index:-1;background:url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120" preserveAspectRatio="none"><defs><linearGradient id="a" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#3ddc74" stop-opacity=".55"/><stop offset=".6" stop-color="#0f4a26" stop-opacity=".2"/><stop offset="1" stop-opacity="0"/></linearGradient></defs><path d="M200 0V70C170 30 110 80 40 120C110 60 130 10 200 0Z" fill="url(#a)"/><path d="M40 120C110 60 130 10 200 0" fill="none" stroke="#5dff91" stroke-opacity=".5"/></svg>')}") center/100% 100%}
+body:has(#home:not([hidden]):not(.sub))::before{display:none}
+#home header{flex-wrap:nowrap}
+#home header h1{font-size:37px!important;letter-spacing:1px!important;white-space:nowrap}
+#home header h1 img{width:52px!important;height:52px!important}
 #home header h1{font-size:40px;letter-spacing:2px;text-shadow:none}
 #home header h1 img{width:58px;height:58px;mix-blend-mode:normal;margin-right:4px}
 #home header button{display:flex;align-items:center;color:#8ef0a8;font-size:17px}
