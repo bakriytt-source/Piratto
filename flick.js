@@ -1,6 +1,7 @@
 (()=>{
 const make=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
-let me=null,myName='';
+let me=null,myName='',status='';
+const setStatus=t=>{status=t;const c=document.querySelector('#flicks .add');if(c)c.lastChild.textContent=t||'Add Flick'};
 
 document.head.append(make('style',{textContent:`
 #flicks{display:flex!important;gap:14px;overflow-x:auto;padding:22px 2px 16px;border-bottom:1px solid #27332b;scrollbar-width:none}
@@ -32,10 +33,10 @@ function choose(){
 
 async function load(){
   if(!me)return;
-  const add=circle('Add Flick','',choose,true);
+  const add=circle(status||'Add Flick','',()=>status?alert('Upload chal rahi hai, app band mat karo.'):choose(),true);
   const since=new Date(Date.now()-864e5).toISOString();
   const {data,error}=await db.from('flicks').select('*').gt('created_at',since).order('created_at').limit(100);
-  if(error){row.replaceChildren(add);return alert('Flick list error: '+error.message)}
+  if(error){if(!row.children.length)row.replaceChildren(add);console.warn(error);return setTimeout(load,8000)}
   if(!data.length)return row.replaceChildren(add);
   const ids=[...new Set(data.map(f=>f.user_id))].sort((a,b)=>(b===me)-(a===me));
   const [{data:people},{data:pics}]=await Promise.all([
@@ -107,7 +108,7 @@ file.onchange=async()=>{
   const f=file.files[0];file.value='';if(!f||!me)return;
   const video=f.type.startsWith('video/');
   if(video&&f.size>100e6)return alert('Video bahut badi hai, chhoti chuno.');
-  const label=row.firstChild.lastChild;label.textContent=video?'Compress…':'Uploading…';
+  const label={set textContent(t){setStatus(t)}};label.textContent=video?'Compress…':'Uploading…';
   try{
     const body=video?await squeeze(f,label):await shrink(f);
     if(body.size>15e6)throw new Error('Video 15 MB se badi hai, chhoti chuno.');
@@ -117,16 +118,17 @@ file.onchange=async()=>{
     if(up.error)throw up.error;
     const {data:saved,error}=await db.from('flicks').insert({user_id:me,path,kind:video?'video':'image'}).select().single();
     if(error)throw error;
-    await load();
+    setStatus('');
     alert('Flick lag gayi ✓');
+    load();
     db.functions.invoke('Push',{body:{action:'send',table:'flicks',id:saved.id}});
-  }catch(e){label.textContent='Add Flick';alert('Upload nahi hua: '+(e.message||'internet check karo'))}
+  }catch(e){setStatus('');alert('Upload nahi hua: '+(e.message||'internet check karo'))}
 };
 
 /* the app's 12s network limit is too short for uploads */
 const realFetch=window.fetch.bind(window);
 window.fetch=(url,o={})=>{
-  if(String(url.url||url).includes('/storage/v1/object/flicks/')&&o.method==='POST'){const {signal,...rest}=o;return realFetch(url,rest)}
+  if(/\/(rest\/v1|storage\/v1\/object(\/sign)?)\/flicks\b/.test(String(url.url||url))){const {signal,...rest}=o;return realFetch(url,rest)}
   return realFetch(url,o);
 };
 
