@@ -10,7 +10,7 @@ self.addEventListener('push',e=>{
   const d=e.data?e.data.json():{};
   e.waitUntil(clients.matchAll({type:'window'}).then(w=>{
     if(w.some(c=>c.visibilityState==='visible'))return;
-    return self.registration.showNotification(d.title||'PIRATTO',{body:'Naya message',icon:'icon-192.png',tag:'piratto',renotify:true});
+    return self.registration.showNotification(d.title||'PIRATTO',{body:d.body||'Naya message',icon:'icon-192.png',tag:'piratto',renotify:true});
   }));
 });
 self.addEventListener('notificationclick',e=>{
