@@ -23,9 +23,16 @@ function circle(name,pic,onclick,add){
   return make('div',{className:'f'+(add?' add':''),onclick},make('div',{className:'ring'+(add?'':' on')},inner),name);
 }
 
+function choose(){
+  const sheet=make('div',{className:'sheet'});
+  const pick=(label,type)=>make('button',{textContent:label,onclick:()=>{sheet.remove();file.accept=type;file.click()}});
+  sheet.append(pick('📷 Photo','image/*'),pick('🎥 Video','video/*'),make('button',{className:'quiet',textContent:'Cancel',onclick:()=>sheet.remove()}));
+  document.body.append(sheet);
+}
+
 async function load(){
   if(!me)return;
-  const add=circle('Add Flick','',()=>file.click(),true);
+  const add=circle('Add Flick','',choose,true);
   const since=new Date(Date.now()-864e5).toISOString();
   const {data,error}=await db.from('flicks').select('*').gt('created_at',since).order('created_at').limit(100);
   if(error||!data.length)return row.replaceChildren(add);
@@ -78,13 +85,32 @@ async function shrink(f){
   c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
   return new Promise(ok=>c.toBlob(ok,'image/webp',.86));
 }
+/* re-encode video to 720p; keeps the original if that fails or is not smaller */
+async function squeeze(f,label){
+  try{
+    const M=await import('https://cdn.jsdelivr.net/npm/mediabunny@1.40.0/+esm');
+    const input=new M.Input({source:new M.BlobSource(f),formats:M.ALL_FORMATS});
+    const track=await input.getPrimaryVideoTrack();
+    const w=track.displayWidth,h=track.displayHeight,k=Math.min(1,1280/Math.max(w,h));
+    const output=new M.Output({format:new M.Mp4OutputFormat({fastStart:'in-memory'}),target:new M.BufferTarget()});
+    const job=await M.Conversion.init({input,output,
+      video:{codec:'avc',width:Math.round(w*k/2)*2,height:Math.round(h*k/2)*2,fit:'fill',bitrate:2.5e6,forceTranscode:true}});
+    if(!job.isValid||job.discardedTracks.length)return f;
+    job.onProgress=p=>label.textContent=Math.round(p*100)+'%';
+    await job.execute();
+    const small=new Blob([output.target.buffer],{type:'video/mp4'});
+    return small.size<f.size?small:f;
+  }catch(e){console.warn('Video compress failed',e);return f}
+}
 file.onchange=async()=>{
   const f=file.files[0];file.value='';if(!f||!me)return;
   const video=f.type.startsWith('video/');
-  if(video&&f.size>25e6)return alert('Video 25 MB se chhota chuno (lagbhag 15-20 second).');
-  const label=row.firstChild.lastChild;label.textContent='Uploading…';
+  if(video&&f.size>100e6)return alert('Video bahut badi hai, chhoti chuno.');
+  const label=row.firstChild.lastChild;label.textContent=video?'Compress…':'Uploading…';
   try{
-    const body=video?f:await shrink(f);
+    const body=video?await squeeze(f,label):await shrink(f);
+    if(body.size>15e6)throw new Error('Video 15 MB se badi hai, chhoti chuno.');
+    label.textContent='Uploading…';
     const path=`${me}/${Date.now()}.${video?'mp4':'webp'}`;
     const up=await db.storage.from('flicks').upload(path,body,{contentType:body.type});
     if(up.error)throw up.error;
