@@ -35,7 +35,8 @@ async function load(){
   const add=circle('Add Flick','',choose,true);
   const since=new Date(Date.now()-864e5).toISOString();
   const {data,error}=await db.from('flicks').select('*').gt('created_at',since).order('created_at').limit(100);
-  if(error||!data.length)return row.replaceChildren(add);
+  if(error){row.replaceChildren(add);return alert('Flick list error: '+error.message)}
+  if(!data.length)return row.replaceChildren(add);
   const ids=[...new Set(data.map(f=>f.user_id))].sort((a,b)=>(b===me)-(a===me));
   const [{data:people},{data:pics}]=await Promise.all([
     db.from('profiles').select('id,username').in('id',ids),
@@ -114,9 +115,11 @@ file.onchange=async()=>{
     const path=`${me}/${Date.now()}.${video?'mp4':'webp'}`;
     const up=await db.storage.from('flicks').upload(path,body,{contentType:body.type});
     if(up.error)throw up.error;
-    const {error}=await db.from('flicks').insert({user_id:me,path,kind:video?'video':'image'});
+    const {data:saved,error}=await db.from('flicks').insert({user_id:me,path,kind:video?'video':'image'}).select().single();
     if(error)throw error;
     await load();
+    alert('Flick lag gayi ✓');
+    db.functions.invoke('Push',{body:{action:'send',table:'flicks',id:saved.id}});
   }catch(e){label.textContent='Add Flick';alert('Upload nahi hua: '+(e.message||'internet check karo'))}
 };
 
