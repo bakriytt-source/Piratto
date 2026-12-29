@@ -1,0 +1,111 @@
+(()=>{
+const make=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+let me=null,myName='';
+
+document.head.append(make('style',{textContent:`
+#flicks{display:flex!important;gap:14px;overflow-x:auto;padding:22px 2px 16px;border-bottom:1px solid #27332b;scrollbar-width:none}
+#home.sub #flicks{display:none!important}
+#flicks .f{flex:none;width:68px;text-align:center;font-size:12px;color:#fff;cursor:pointer}
+#flicks .ring{position:relative;width:68px;height:68px;border-radius:50%;padding:3px;background:conic-gradient(#ff2d8f,#000,#ff4fd8,#000,#ff2d8f);margin-bottom:6px}
+#flicks .add .ring{background:#444}
+#flicks .pic{width:100%;height:100%;border-radius:50%;border:2px solid #000;background:#111613 center/cover;display:flex;align-items:center;justify-content:center;font-size:26px}
+#flicks .on::after{content:'';position:absolute;right:1px;bottom:3px;width:13px;height:13px;border-radius:50%;background:#3dff8f;border:2px solid #000}
+`}));
+
+const row=make('div',{id:'flicks'});
+document.querySelector('#home .tabs').after(row);
+const file=make('input',{type:'file',accept:'image/*,video/*',hidden:true});
+document.body.append(file);
+
+function circle(name,pic,onclick,add){
+  const inner=make('div',{className:'pic',textContent:add?'+':pic?'':name[0].toUpperCase()});
+  if(pic)inner.style.backgroundImage=`url(${pic})`;
+  return make('div',{className:'f'+(add?' add':''),onclick},make('div',{className:'ring'+(add?'':' on')},inner),name);
+}
+
+async function load(){
+  if(!me)return;
+  const add=circle('Add Flick','',()=>file.click(),true);
+  const since=new Date(Date.now()-864e5).toISOString();
+  const {data,error}=await db.from('flicks').select('*').gt('created_at',since).order('created_at').limit(100);
+  if(error||!data.length)return row.replaceChildren(add);
+  const ids=[...new Set(data.map(f=>f.user_id))].sort((a,b)=>(b===me)-(a===me));
+  const [{data:people},{data:pics}]=await Promise.all([
+    db.from('profiles').select('id,username').in('id',ids),
+    db.from('avatars').select('user_id,img').in('user_id',ids)]);
+  row.replaceChildren(add,...ids.map(id=>{
+    const name=id===me?myName:people?.find(p=>p.id===id)?.username||'user';
+    const c=circle(name,pics?.find(p=>p.user_id===id)?.img,()=>view(data.filter(f=>f.user_id===id),name,0));
+    if(id===me)c.lastChild.textContent='You';
+    return c;
+  }));
+}
+
+/* viewer: loads one file only when opened */
+async function view(list,name,i){
+  const f=list[i];if(!f)return;
+  const {data,error}=await db.storage.from('flicks').createSignedUrl(f.path,3600);
+  if(error)return alert('Flick load nahi hua.');
+  const wrap=make('div',{className:'sheet'});
+  wrap.style.cssText='position:fixed;inset:0;max-height:none;border-radius:0;background:#000;padding:0;z-index:20;display:flex;align-items:center;justify-content:center';
+  let timer;
+  const next=()=>{clearTimeout(timer);if(!wrap.isConnected)return;wrap.remove();view(list,name,i+1)};
+  const video=f.kind==='video';
+  const media=make(video?'video':'img',{src:data.signedUrl,onclick:next});
+  media.style.cssText='width:100%;height:100%;object-fit:contain';
+  if(video){media.autoplay=true;media.playsInline=true;media.onended=next}
+  else media.onload=()=>timer=setTimeout(next,6000);
+  const bar=make('div',{},make('b',{textContent:'@'+name}),make('button',{className:'quiet',textContent:'✕',onclick:()=>{clearTimeout(timer);wrap.remove()}}));
+  bar.style.cssText='position:absolute;top:8px;left:14px;right:8px;display:flex;justify-content:space-between;align-items:center';
+  bar.lastChild.style.cssText='width:auto;margin:0;font-size:22px';
+  wrap.append(media,bar);
+  if(f.user_id===me){
+    const del=make('button',{textContent:'🗑 Delete Flick',onclick:async()=>{
+      clearTimeout(timer);wrap.remove();
+      await db.storage.from('flicks').remove([f.path]);
+      await db.from('flicks').delete().eq('id',f.id);load();
+    }});
+    del.style.cssText='position:absolute;bottom:20px;width:auto';
+    wrap.append(del);
+  }
+  document.body.append(wrap);
+}
+
+/* upload: photos are resized, videos stay original */
+async function shrink(f){
+  const bmp=await createImageBitmap(f),k=Math.min(1,1600/Math.max(bmp.width,bmp.height));
+  const c=make('canvas',{width:Math.round(bmp.width*k),height:Math.round(bmp.height*k)});
+  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  return new Promise(ok=>c.toBlob(ok,'image/webp',.86));
+}
+file.onchange=async()=>{
+  const f=file.files[0];file.value='';if(!f||!me)return;
+  const video=f.type.startsWith('video/');
+  if(video&&f.size>25e6)return alert('Video 25 MB se chhota chuno (lagbhag 15-20 second).');
+  const label=row.firstChild.lastChild;label.textContent='Uploading…';
+  try{
+    const body=video?f:await shrink(f);
+    const path=`${me}/${Date.now()}.${video?'mp4':'webp'}`;
+    const up=await db.storage.from('flicks').upload(path,body,{contentType:body.type});
+    if(up.error)throw up.error;
+    const {error}=await db.from('flicks').insert({user_id:me,path,kind:video?'video':'image'});
+    if(error)throw error;
+    await load();
+  }catch(e){label.textContent='Add Flick';alert('Upload nahi hua: '+(e.message||'internet check karo'))}
+};
+
+/* the app's 12s network limit is too short for uploads */
+const realFetch=window.fetch.bind(window);
+window.fetch=(url,o={})=>{
+  if(String(url.url||url).includes('/storage/v1/object/flicks/')&&o.method==='POST'){const {signal,...rest}=o;return realFetch(url,rest)}
+  return realFetch(url,o);
+};
+
+db.auth.onAuthStateChange((_,s)=>{
+  const id=s?.user.id||null;
+  if(id===me)return;
+  me=id;myName=id?s.user.email.split('@')[0]:'';row.replaceChildren();
+  if(id)setTimeout(load,300);
+});
+setInterval(()=>{if(!document.hidden)load()},60000);
+})();
