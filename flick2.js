@@ -102,7 +102,7 @@ function view(list,name){
   const bars=make('div',{className:'bars'},...list.map(()=>make('i',{},make('b'))));
   const stage=make('div',{className:'stage'}),foot=make('div',{className:'row'});
   const close=()=>{cancelAnimationFrame(frame);run++;wrap.remove()};
-  const head=make('div',{className:'row'},make('b',{textContent:'@'+name}),make('small',{textContent:'v2'}),make('button',{textContent:'✕',onclick:close}));
+  const head=make('div',{className:'row'},make('b',{textContent:'@'+name}),make('button',{textContent:'✕',onclick:close}));
   const wrap=make('div',{className:'sheet fv'},bars,head,stage,foot);
   document.body.append(wrap);
   const go=n=>{if(n>=list.length)return close();i=Math.max(0,n);show()};
