@@ -30,6 +30,9 @@ document.head.append(make('style',{textContent:`
 .gm .score{display:flex;justify-content:center;gap:10px;margin-top:18px}
 .gm .score span{flex:1;max-width:100px;border:1px solid #2c3a31;border-radius:14px;padding:8px;font-size:12px}.gm .score b{display:block;font-size:22px;color:#3dff8f}
 .gm .level{display:flex;gap:8px;justify-content:center}.gm .level button{width:auto;margin:0;padding:6px 16px;font-size:13px;background:#111613;color:#fff;box-shadow:none}.gm .level button.on{background:#3dff8f;color:#04210e}
+.baaz{position:relative;overflow:hidden;margin-top:10px;min-height:82px}
+#games button.baaz{background:linear-gradient(110deg,#0d120f 45%,#5a1d10)}
+.baaz::after{content:'🦅';position:absolute;right:26px;bottom:-24px;font-size:88px;opacity:.55;transform:rotate(-12deg)}
 .invite button{width:auto;margin:8px 6px 0 0;padding:8px 16px}
 `}));
 
@@ -37,8 +40,8 @@ const winner=b=>{for(const l of LINES){const [a,c,d]=l;if(b[a]!=='-'&&b[a]===b[c
 const name=async id=>(await db.from('profiles').select('username').eq('id',id).single()).data?.username||'user';
 
 /* home card: add more games to this list later */
-const GAMES=[{title:'Tic Tac Toe',icon:'<span class="mini">✕<i>○</i><i>○</i>✕</span>',open:menu}];
-const home=make('div',{id:'games'},make('b',{textContent:'Games'}),...GAMES.map(g=>make('button',{innerHTML:`${g.icon}<span>${g.title}</span><span>›</span>`,onclick:g.open})));
+const GAMES=[{title:'Tic Tac Toe',icon:'<span class="mini">✕<i>○</i><i>○</i>✕</span>',open:menu},{title:'Baaz: Sky Duel',cls:'baaz',icon:'<span class="mini">⚔️</span>',open:baazMenu}];
+const home=make('div',{id:'games'},make('b',{textContent:'Games'}),...GAMES.map(g=>make('button',{className:g.cls||'',innerHTML:`${g.icon}<span>${g.title}</span><span>›</span>`,onclick:g.open})));
 (document.getElementById('flicks')||document.querySelector('#home .tabs')).after(home);
 
 /* one full screen, reused for every step */
@@ -136,6 +139,34 @@ function bot(){
   if(round%2)botMove();
 }
 
+/* Baaz: the game runs full screen inside the app */
+const DUEL='\u0001a:';
+function arena(query){
+  const {s,body}=screen();
+  s.style.setProperty('padding','0','important');s.querySelector('header').remove();
+  const frame=make('iframe',{src:'baaz.html'+query,allow:'autoplay'});
+  frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0';
+  const close=make('button',{textContent:'✕',onclick:()=>history.back()});
+  close.style.cssText='position:fixed;top:44px;left:50%;transform:translateX(-50%);width:auto;margin:0;padding:4px 14px;background:#0009;color:#fff';
+  body.append(frame,close);
+}
+function baazMenu(){
+  const sc=screen();sc.s.querySelector('header').childNodes[1].textContent='Baaz: Sky Duel';
+  const list=make('div');
+  const pick=make('button',{textContent:'👥 Dost ko challenge karo',onclick:async()=>{
+    list.textContent='Loading…';
+    const {data}=await db.from('messages').select('sender,recipient').order('id',{ascending:false}).limit(300);
+    const ids=[...new Set((data||[]).map(m=>m.sender===me?m.recipient:m.sender))];
+    const {data:people}=ids.length?await db.from('profiles').select('id,username').in('id',ids):{data:[]};
+    list.replaceChildren(...(people||[]).map(p=>make('button',{className:'quiet',textContent:'@'+p.username,onclick:async()=>{
+      const code=String(100000+Math.random()*900000|0);
+      try{await chatSend(p.id,DUEL+code);arena('?host='+code)}catch(e){alert('Challenge nahi gaya')}
+    }})));
+    if(!people?.length)list.textContent='Pehle kisi se chat shuru karo.';
+  }});
+  sc.body.append(make('div',{className:'box'},make('h3',{textContent:'🦅 Aasmaan ki ladaai'}),make('button',{textContent:'🤖 Bot / Menu',onclick:()=>arena('')}),pick,list));
+}
+
 /* invitation inside the encrypted chat */
 async function chatSend(to,text){
   const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -227,6 +258,12 @@ async function answer(gid,yes){
 /* show invitations as cards in the chat */
 async function cards(){
   for(const span of document.querySelectorAll('#box .b span')){
+    if(span.textContent.startsWith(DUEL)){
+      const code=span.textContent.slice(DUEL.length).replace(/\D/g,''),mine=span.closest('.b').classList.contains('mine');
+      const card=make('div',{className:'invite'},make('b',{textContent:'🦅 Baaz duel challenge'}),make('br'));
+      if(!mine)card.append(make('button',{textContent:'Join',onclick:()=>arena('?join='+code)}));
+      span.replaceWith(card);continue;
+    }
     if(!span.textContent.startsWith(INV))continue;
     const gid=+span.textContent.slice(INV.length),card=make('div',{className:'invite'},make('b',{textContent:'🎮 Tic Tac Toe invite'}));
     span.replaceWith(card);

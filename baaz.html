@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Baaz: Sky Duel</title>
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="baaz.css">
+</head>
+<body>
+<div id="hud">
+  <div class="hp me">Tum<i><b id="hp0"></b></i><i class="st"><b id="stm"></b></i></div>
+  <div class="hp foe">Dushman<i><b id="hp1"></b></i></div>
+  <div id="msg"></div>
+  <div id="stick"><span id="knob"></span></div>
+  <div id="btns">
+    <button id="bDodge">Dodge</button><button id="bBrake">Brake</button>
+    <button id="bBoost">Boost</button><button id="bHit">HIT</button>
+  </div>
+</div>
+<div id="menu">
+  <h1>BAAZ<small>Sky Duel</small></h1>
+  <button id="bot">Bot se lado</button>
+  <button id="host">Player: room banao</button>
+  <div><input id="code" placeholder="Room code" maxlength="4" inputmode="numeric"><button id="join">Join</button></div>
+  <p id="info">Stick se udo. Nishana lagao, paas jao, HIT dabao.</p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="baaz.js"></script>
+<script src="baaz-plus.js"></script>
+</body>
+</html>
