@@ -18,7 +18,7 @@ document.head.append(make('style',{textContent:`
 .fv{position:fixed!important;inset:0;max-height:none!important;border-radius:0!important;background:#000!important;padding:0!important;z-index:20!important;display:flex;flex-direction:column;overflow:hidden}
 .fv .bars{display:flex;gap:4px;padding:calc(env(safe-area-inset-top) + 8px) 10px 0}
 .fv .bars i{flex:1;height:3px;border-radius:3px;background:#fff4;overflow:hidden}
-.fv .bars b{display:block;height:100%;width:0;background:#fff}
+.fv .bars b{display:block;height:100%;width:0;background:#fff;transform-origin:left}
 .fv .row{display:flex;align-items:center;gap:10px;padding:8px 12px}
 .fv .row b{flex:1}
 .fv button{width:auto;margin:0;padding:10px;background:none;color:#fff;box-shadow:none;display:flex;align-items:center;gap:6px}
@@ -87,6 +87,16 @@ async function reply(to,text){
   if(error)throw error;
 }
 
+const saved=new Map();
+/* download the whole video first, so it never stops to buffer */
+async function whole(path,url){
+  if(!saved.has(path)){
+    try{const r=await fetch(url);if(!r.ok)return url;saved.set(path,URL.createObjectURL(await r.blob()))}
+    catch(e){return url}
+  }
+  return saved.get(path);
+}
+
 function view(list,name){
   let i=0,frame,run=0,paused=false;
   const bars=make('div',{className:'bars'},...list.map(()=>make('i',{},make('b'))));
@@ -114,15 +124,24 @@ function view(list,name){
       media.playsInline=true;media.onended=()=>{if(id===run)go(i+1)};
       media.onloadeddata=()=>{ready=true;media.play().catch(()=>{media.muted=true;media.play().catch(()=>{})})};
     }else media.onload=()=>ready=true;
-    media.src=data.signedUrl;
+    const src=video?await whole(f.path,data.signedUrl):data.signedUrl;
+    if(id!==run||!wrap.isConnected)return;
+    media.src=src;
     media.onclick=e=>go(e.clientX<innerWidth/3?i-1:i+1);
     stage.replaceChildren(media);
+    /* animate the line without rewriting styles on every frame */
+    const fill=bars.children[i].firstChild;
+    fill.getAnimations().forEach(a=>a.cancel());
+    [...bars.children].forEach(bar=>bar.firstChild.getAnimations().forEach(a=>a.cancel()));
+    fill.style.width='100%';
+    const line=fill.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:1000,fill:'both'});
+    line.pause();
     const tick=now=>{
       if(id!==run||!wrap.isConnected){if(video)media.pause();return}
       if(ready&&!paused&&!video&&last)spent+=Math.min(now-last,100);
       last=now;
       const done=video?(media.duration>0&&isFinite(media.duration)?media.currentTime/media.duration:0):spent/5000;
-      bars.children[i].firstChild.style.width=Math.min(1,done)*100+'%';
+      line.currentTime=Math.min(1,done)*999;
       if(!video&&done>=1)return go(i+1);
       frame=requestAnimationFrame(tick);
     };
