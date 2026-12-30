@@ -1,8 +1,8 @@
 (()=>{
-const DUR=3600,c=document.createElement('canvas'),g=c.getContext('2d');
+const DUR=2600,c=document.createElement('canvas'),g=c.getContext('2d');
 if(!g)return;
-c.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:999;touch-action:none;transition:opacity .45s';
-document.body.append(c);
+c.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:999;background:#030604;touch-action:none;transition:opacity .45s';
+document.documentElement.append(c); /* works from <head>, before the app is drawn */
 let W,H,done=false;
 const size=()=>{const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0)};
 size();addEventListener('resize',size);
@@ -96,15 +96,15 @@ function frame(now){
     g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+(s.x-.5)*30,y+s.l/2,x+(s.x-.5)*70,y+s.l);g.stroke();
   }
   /* approach, glide, then lift away */
-  const come=ease(Math.min(1,p/.55)),leave=ease(Math.max(0,(p-.74)/.26));
-  const scale=W/445*(lerp(.22,1,come)+leave*.55),phase=sec*6.6;
-  g.save();
+  const come=ease(Math.min(1,p/.55)),leave=ease(Math.max(0,(p-.82)/.18));
+  const scale=W/445*(lerp(.6,1,come)+leave*.55),phase=sec*6.6;
+  g.globalAlpha=1-leave;g.save();
   g.translate(W/2+Math.sin(sec*1.7)*6,lerp(H*.62,H*.4,come)+Math.sin(phase-1.4)*7*scale-leave*H*.75);
-  g.scale(scale,scale);eagle(phase);g.restore();
+  g.scale(scale,scale);eagle(phase);g.restore();g.globalAlpha=1;
   /* title with moving shine */
-  const a=Math.min(1,Math.max(0,(p-.3)/.2));
+  const a=Math.min(1,Math.max(0,(p-.12)/.2));
   if(a){
-    g.globalAlpha=a;g.textAlign='center';g.font=`800 ${W*.11}px system-ui,sans-serif`;
+    g.globalAlpha=a*(1-leave);g.textAlign='center';g.font=`800 ${W*.11}px system-ui,sans-serif`;
     const x=-W*.3+((p-.45)*3)*W,shine=g.createLinearGradient(x,0,x+W*.3,0);
     shine.addColorStop(0,'#dfffe9');shine.addColorStop(.5,'#3dff8f');shine.addColorStop(1,'#dfffe9');
     g.fillStyle=shine;g.fillText('P I R A T T O',W/2,H*.73);g.globalAlpha=1;

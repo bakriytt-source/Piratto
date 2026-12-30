@@ -6,13 +6,16 @@ const HEART='M12 21s-8-5-8-11a4.500 4.500 0 018-2.800A4.500 4.500 0 0120 10c0 6-
 const SEND='M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z';
 const BIN='M4 7h16M9 7V4h6v3m-8 0l1 13h8l1-13';
 let me=null,myName='',status='',wantVideo=false;
+let watched=new Set(),online=new Set(),presence=null;
+const remember=()=>{try{localStorage.setItem('seen-'+me,JSON.stringify([...watched].slice(-300)))}catch(e){}};
+const dots=()=>{for(const c of document.querySelectorAll('#flicks .f[data-uid]'))c.querySelector('.ring').classList.toggle('on',c.dataset.uid===me||online.has(c.dataset.uid))};
 
 document.head.append(make('style',{textContent:`
 #flicks{display:flex!important;gap:14px;overflow-x:auto;padding:22px 2px 16px;border-bottom:1px solid #27332b;scrollbar-width:none}
 #home.sub #flicks{display:none!important}
 #flicks .f{flex:none;width:68px;text-align:center;font-size:12px;color:#fff;cursor:pointer}
 #flicks .ring{position:relative;width:68px;height:68px;border-radius:50%;padding:3px;background:conic-gradient(#ff2d8f,#000,#ff4fd8,#000,#ff2d8f);margin-bottom:6px}
-#flicks .add .ring{background:#444}
+#flicks .add .ring,#flicks .ring.seen{background:#4a504c}
 #flicks .pic{width:100%;height:100%;border-radius:50%;border:2px solid #000;background:#111613 center/cover;display:flex;align-items:center;justify-content:center;font-size:26px}
 #flicks .on::after{content:'';position:absolute;right:1px;bottom:3px;width:13px;height:13px;border-radius:50%;background:#3dff8f;border:2px solid #000}
 .fv{position:fixed!important;inset:0;max-height:none!important;border-radius:0!important;background:#000!important;padding:0!important;z-index:20!important;display:flex;flex-direction:column;overflow:hidden}
@@ -40,7 +43,7 @@ function setStatus(t){status=t;const c=row.querySelector('.add');if(c)c.lastChil
 function circle(name,pic,onclick,add){
   const inner=make('div',{className:'pic',textContent:add?'+':pic?'':(name[0]||'').toUpperCase()});
   if(pic)inner.style.backgroundImage=`url(${pic})`;
-  return make('div',{className:'f'+(add?' add':''),onclick},make('div',{className:'ring'+(add?'':' on')},inner),name);
+  return make('div',{className:'f'+(add?' add':''),onclick},make('div',{className:'ring'},inner),name);
 }
 function choose(){
   if(status)return alert('Upload chal rahi hai, app band mat karo.');
@@ -58,6 +61,8 @@ async function load(){
   const since=new Date(Date.now()-864e5).toISOString();
   const {data,error}=await db.from('flicks').select('*').gt('created_at',since).order('created_at').limit(100);
   if(error)return console.warn(error);
+  const {data:old}=await db.from('flick_views').select('flick_id').eq('user_id',me).limit(300);
+  for(const v of Array.isArray(old)?old:[])watched.add(v.flick_id);
   const ids=[...new Set(data.map(f=>f.user_id))].sort((a,b)=>(b===me)-(a===me));
   const [{data:people},{data:pics}]=ids.length?await Promise.all([
     db.from('profiles').select('id,username').in('id',ids),
@@ -66,8 +71,11 @@ async function load(){
     const name=id===me?myName:people?.find(p=>p.id===id)?.username||'user';
     const c=circle(name,pics?.find(p=>p.user_id===id)?.img,()=>view(data.filter(f=>f.user_id===id),name));
     if(id===me)c.lastChild.textContent='You';
+    c.dataset.uid=id;
+    if(data.every(f=>f.user_id!==id||watched.has(f.id)))c.querySelector('.ring').classList.add('seen');
     return c;
   }));
+  dots();
 }
 
 /* reply goes into the normal encrypted chat */
@@ -101,7 +109,7 @@ function view(list,name){
   let i=0,frame,run=0,paused=false;
   const bars=make('div',{className:'bars'},...list.map(()=>make('i',{},make('b'))));
   const stage=make('div',{className:'stage'}),foot=make('div',{className:'row'});
-  const close=()=>{cancelAnimationFrame(frame);run++;wrap.remove()};
+  const close=()=>{cancelAnimationFrame(frame);run++;wrap.remove();load()};
   const head=make('div',{className:'row'},make('b',{textContent:'@'+name}),make('button',{textContent:'✕',onclick:close}));
   const wrap=make('div',{className:'sheet fv'},bars,head,stage,foot);
   document.body.append(wrap);
@@ -109,6 +117,7 @@ function view(list,name){
 
   async function show(){
     const id=++run,f=list[i],own=f.user_id===me;
+    watched.add(f.id);remember();
     cancelAnimationFrame(frame);paused=false;
     [...bars.children].forEach((bar,n)=>bar.firstChild.style.width=n<i?'100%':'0');
     wrap.querySelector('.list')?.remove();foot.replaceChildren();
@@ -281,7 +290,17 @@ db.auth.onAuthStateChange((_,s)=>{
   const id=s?.user.id||null;
   if(id===me)return;
   me=id;myName=id?s.user.email.split('@')[0]:'';row.replaceChildren();
-  if(id)setTimeout(load,300);
+  if(presence){db.removeChannel(presence);presence=null}
+  online=new Set();
+  try{watched=new Set(JSON.parse(localStorage.getItem('seen-'+id))||[])}catch(e){watched=new Set()}
+  if(!id)return;
+  setTimeout(()=>{
+    load();
+    presence=db.channel('online',{config:{presence:{key:id}}});
+    presence.on('presence',{event:'sync'},()=>{online=new Set(Object.keys(presence.presenceState()));dots()})
+      .subscribe(st=>{if(st==='SUBSCRIBED'&&!document.hidden)presence.track({})});
+  },300);
 });
+document.addEventListener('visibilitychange',()=>{if(presence)document.hidden?presence.untrack():presence.track({})});
 setInterval(()=>{if(!document.hidden)load()},60000);
 })();
