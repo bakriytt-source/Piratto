@@ -49,35 +49,11 @@ function moveCamera(dt){
   mark.style.left=(sx+1)*innerWidth/2-30+'px';mark.style.top=(1-sy)*innerHeight/2-15+'px';
 }
 
-/* 3. water reflection (small buffer, every second frame) */
-const mirror=new T.WebGLRenderTarget(384,384),mcam=new T.PerspectiveCamera(),matrix=new T.Matrix4();
-const clip=[new T.Plane(V(0,1,0),0)];
-water.material=new T.ShaderMaterial({uniforms:{t:time,s:{value:sunDir},r:{value:mirror.texture},m:{value:matrix}},
-  vertexShader:'uniform mat4 m;varying vec3 w;varying vec4 q;void main(){w=(modelMatrix*vec4(position,1.)).xyz;q=m*vec4(w,1.);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
-  fragmentShader:`uniform float t;uniform vec3 s;uniform sampler2D r;varying vec3 w;varying vec4 q;void main(){
-  vec3 N=normalize(vec3(sin(w.x*.12+t*1.5)*.05+sin(w.z*.31+t*2.)*.035,1.,cos(w.z*.15+t)*.05+sin(w.x*.27-t)*.035));
-  vec3 V=normalize(cameraPosition-w);float f=.12+.88*pow(1.-max(dot(N,V),0.),4.);
-  vec3 ref=texture2D(r,q.xy/q.w+N.xz*.35).rgb;
-  vec3 c=mix(vec3(.01,.11,.14),ref,clamp(f,0.,.9));c+=vec3(1.,.8,.45)*pow(max(dot(reflect(-s,N),V),0.),180.)*4.;
-  gl_FragColor=vec4(c,1.);}`});
-let odd=0;
-function reflect(renderer){
-  if(odd^=1)return;
-  const d=cam.getWorldDirection(V());
-  mcam.position.set(cam.position.x,-cam.position.y,cam.position.z);
-  mcam.up.set(0,-1,0);mcam.lookAt(mcam.position.x+d.x,mcam.position.y-d.y,mcam.position.z+d.z);
-  mcam.projectionMatrix.copy(cam.projectionMatrix);mcam.updateMatrixWorld();
-  matrix.set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1).multiply(mcam.projectionMatrix).multiply(mcam.matrixWorldInverse);
-  water.visible=false;renderer.clippingPlanes=clip;
-  const sp=sky.position.clone();sky.position.copy(mcam.position);
-  renderer.setRenderTarget(mirror);renderer.render(scene,mcam);
-  renderer.setRenderTarget(rt);renderer.clippingPlanes=[];water.visible=true;sky.position.copy(sp);
-}
 const renderBase=R.render.bind(R);let busy=false;
 R.render=(s,c)=>{
   if(s===scene&&c===cam&&!busy){
     busy=true;const now=performance.now(),dt=Math.min(.05,(now-prev)/1000);prev=now;
-    moveCamera(dt);reflect({set clippingPlanes(v){R.clippingPlanes=v},setRenderTarget:t=>R.setRenderTarget(t),render:renderBase});
+    moveCamera(dt);
     effects(dt);busy=false;
   }
   renderBase(s,c);

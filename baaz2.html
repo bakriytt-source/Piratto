@@ -25,6 +25,10 @@
   <div><input id="code" placeholder="Room code" maxlength="4" inputmode="numeric"><button id="join">Join</button></div>
   <p id="info">Stick se udo. Nishana lagao, paas jao, HIT dabao.</p>
 </div>
+<script>
+function oops(t){var d=document.getElementById('oops')||document.body.appendChild(Object.assign(document.createElement('pre'),{id:'oops'}));d.style.cssText='position:fixed;left:8px;right:8px;top:90px;z-index:999;background:#300;color:#fff;padding:10px;white-space:pre-wrap;font-size:12px';d.textContent+=t+'\n'}
+addEventListener('error',function(e){oops(e.message?e.message+' @ '+String(e.filename).split('/').pop()+':'+e.lineno:'Load nahi hui: '+(e.target.src||e.target.href))},true);
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script src="baaz2.js"></script>
