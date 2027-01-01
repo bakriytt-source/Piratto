@@ -76,19 +76,18 @@ requestAnimationFrame(tick);
 
 /* ===== Solid bodies + hit impact ===== */
 (()=>{
-const R_BODY=6;
+const R_BODY=5;
 /* each eagle gets its own materials so only the one that is hit flashes */
 for(const e of P){const own=new Map();e.m.traverse(o=>{if(o.isMesh){if(!own.has(o.material)){const m=o.material.clone();m.userData={glow:m.emissive.clone()};own.set(o.material,m)}o.material=own.get(o.material)}});e.mats=[...own.values()];e.kick=V();e.stun=0}
 
-/* swept body collision: fast head-on passes cannot tunnel through */
+/* solid bodies: no bounce, no side slide. Block only while closing in; moving away is free */
 let prevRel=null;
 function separate(){
   const a=P[0],b=P[1],rel=b.p.clone().sub(a.p);
   if(prevRel){
     const step=rel.clone().sub(prevRel),len2=step.dot(step);
     const k=len2?Math.max(0,Math.min(1,-prevRel.dot(step)/len2)):0;
-    const close=prevRel.clone().addScaledVector(step,k);
-    if(close.length()<R_BODY){
+    if(step.dot(prevRel)<0&&prevRel.clone().addScaledVector(step,k).length()<R_BODY){
       const n=(prevRel.length()>.1?prevRel.clone():V(0,1,0)).normalize();
       const fix=n.multiplyScalar(R_BODY).sub(rel);
       if(mode==='bot'){a.p.addScaledVector(fix,-.5);b.p.addScaledVector(fix,.5)}
