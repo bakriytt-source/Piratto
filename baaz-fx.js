@@ -27,10 +27,10 @@ const onScreen=p=>{const s=p.clone().project(cam);return {x:(s.x+1)*innerWidth/2
 const glow=tex(64,g=>{const q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'#fff');q.addColorStop(.3,'rgba(255,255,255,.6)');q.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=q;g.fillRect(0,0,64,64)});
 const sprite=(color,size,opacity)=>{const s=new T.Sprite(new T.SpriteMaterial({map:glow,color,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending}));s.scale.set(size,size,1);scene.add(s);return s};
 const sun=sprite(0xffd9a0,190,.8);
-const sparks=Array.from({length:40},()=>({s:sprite(0xffffff,1,0),v:V(),life:0}));
+const sparks=Array.from({length:80},()=>({s:sprite(0xffffff,1,0),v:V(),life:0}));
 let next=0;
 function burstAt(p,color){
-  for(let i=0;i<18;i++){const k=sparks[next=(next+1)%sparks.length];k.s.position.copy(p);k.s.material.color.set(color);
+  for(let i=0;i<32;i++){const k=sparks[next=(next+1)%sparks.length];k.s.position.copy(p);k.s.material.color.set(color);
     k.v.set(Math.random()-.5,Math.random()-.4,Math.random()-.5).multiplyScalar(34);k.life=.7}
 }
 /* distant flock */
