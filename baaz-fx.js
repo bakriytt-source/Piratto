@@ -73,3 +73,74 @@ function tick(now){
 }
 requestAnimationFrame(tick);
 })();
+
+/* ===== Solid bodies + hit impact ===== */
+(()=>{
+const R_BODY=6;
+/* each eagle gets its own materials so only the one that is hit flashes */
+for(const e of P){const own=new Map();e.m.traverse(o=>{if(o.isMesh){if(!own.has(o.material)){const m=o.material.clone();m.userData={glow:m.emissive.clone()};own.set(o.material,m)}o.material=own.get(o.material)}});e.mats=[...own.values()];e.kick=V();e.stun=0}
+
+/* swept body collision: fast head-on passes cannot tunnel through */
+let prevRel=null;
+function separate(){
+  const a=P[0],b=P[1],rel=b.p.clone().sub(a.p);
+  if(prevRel){
+    const step=rel.clone().sub(prevRel),len2=step.dot(step);
+    const k=len2?Math.max(0,Math.min(1,-prevRel.dot(step)/len2)):0;
+    const close=prevRel.clone().addScaledVector(step,k);
+    if(close.length()<R_BODY){
+      const n=(prevRel.length()>.1?prevRel.clone():V(0,1,0)).normalize();
+      const fix=n.multiplyScalar(R_BODY).sub(rel);
+      if(mode==='bot'){a.p.addScaledVector(fix,-.5);b.p.addScaledVector(fix,.5)}
+      else P[me].p.addScaledVector(fix,me?1:-1);
+      rel.copy(b.p).sub(a.p);
+    }
+  }
+  prevRel=rel;
+}
+
+const animateHit=animate;
+animate=(e,dt)=>{
+  if(e===P[0]&&mode&&!over)separate();
+  animateHit(e,dt);
+  e.stun=Math.max(0,e.stun-dt);e.kick.multiplyScalar(Math.max(0,1-dt*9));
+  const k=e.stun/.35;
+  e.m.position.add(e.kick);
+  e.m.rotation.x+=Math.sin(k*18)*k*.5;e.m.rotation.z+=Math.sin(k*23)*k*.7;
+  const f=Math.max(0,(e.stun-.2)/.15);
+  for(const m of e.mats){const g=m.userData.glow;m.emissive.setRGB(g.r+f,g.g+f*.55,g.b+f*.35)}
+};
+
+let ac,buf;
+addEventListener('pointerdown',()=>{
+  if(ac)return ac.resume();
+  try{ac=new AudioContext()}catch(e){return}
+  buf=ac.createBuffer(1,ac.sampleRate*.2|0,ac.sampleRate);
+  const d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,4);
+});
+function smack(){
+  if(!ac)return;const t=ac.currentTime,s=ac.createBufferSource(),g=ac.createGain();
+  s.buffer=buf;g.gain.value=.9;s.connect(g).connect(ac.destination);s.start(t);
+  const o=ac.createOscillator(),v=ac.createGain();o.type='triangle';
+  o.frequency.setValueAtTime(220,t);o.frequency.exponentialRampToValueAtTime(45,t+.18);
+  v.gain.setValueAtTime(.7,t);v.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+.22);
+}
+const star=new T.Sprite(new T.SpriteMaterial({map:tex(64,g=>{g.translate(32,32);g.fillStyle='#fff';g.beginPath();for(let i=0;i<16;i++){const a=i*Math.PI/8,r=i%2?7:31;g.lineTo(Math.cos(a)*r,Math.sin(a)*r)}g.fill()}),color:0xfff0b0,transparent:true,depthTest:false,blending:T.AdditiveBlending}));
+star.visible=false;scene.add(star);let starLife=0;
+
+const damageHit=damage;
+damage=(i,d)=>{
+  const before=P[i].hp;damageHit(i,d);if(P[i].hp>=before)return;
+  const v=P[i],a=P[1-i],dir=v.p.clone().sub(a.p).normalize();
+  v.stun=.35;v.kick.copy(dir).multiplyScalar(3.5);a.kick.copy(dir).multiplyScalar(-1.8);
+  star.position.copy(a.p).lerp(v.p,.7);starLife=.16;star.material.rotation=Math.random()*3;
+  cam.fov-=i===me?6:10;smack();
+};
+let last=performance.now();
+(function tick(now){
+  requestAnimationFrame(tick);
+  const dt=Math.max(0,Math.min(.05,((now||last)-last)/1000));last=now||last;
+  starLife-=dt;star.visible=starLife>0;
+  if(star.visible){const z=4+(.16-starLife)*50;star.scale.set(z,z,1);star.material.opacity=starLife/.16}
+})();
+})();
